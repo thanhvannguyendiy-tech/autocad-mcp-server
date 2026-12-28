@@ -1,0 +1,16 @@
+node_modules/
+bridge-dotnet/bin/
+bridge-dotnet/obj/
+*.dll
+*.pdb
+*.dwg
+*.bak
+*.sv$
+*.dwl
+*.dwl2
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini

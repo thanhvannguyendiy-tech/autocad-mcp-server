@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "autocad": {
+      "command": "node",
+      "args": [
+        "C:\\path\\to\\autocad-mcp-server\\mcp-server\\server.js"
+      ],
+      "env": {
+        "AUTOCAD_MCP_HOST": "127.0.0.1",
+        "AUTOCAD_MCP_PORT": "18766"
+      }
+    }
+  }
+}

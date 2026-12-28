@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage
+    SchemaVersion="1.0"
+    AutodeskProduct="AutoCAD"
+    ProductType="Application"
+    Name="AutoCADMcpBridge"
+    AppVersion="1.0.0"
+    Description="Local loopback TCP JSON-RPC Bridge connecting Autodesk AutoCAD 2022–2024 to MCP clients (Claude Code, Claude Desktop, Cursor, etc.)"
+    Author="autocad-mcp-server Contributors"
+    ProductCode="{8A4C2022-9E5B-4C8F-B2E3-1D6A5E4C1876}">
+
+    <CompanyDetails Name="autocad-mcp-server Contributors" />
+
+    <Components Description="AutoCAD MCP .NET Bridge">
+        <RuntimeRequirements OS="Win64" Platform="AutoCAD*|AutoCAD|Map|Civil3D|Architecture|Mechanical" SeriesMin="R24.0" SeriesMax="R24.3" SupportPath="./Contents" />
+        <ComponentEntry
+            AppName="AutoCADMcpBridge"
+            Version="1.0.0"
+            ModuleName="./Contents/AutoCADMcpBridge.dll"
+            AppDescription="In-process pure AutoCAD .NET Framework 4.8 Bridge for MCP"
+            LoadOnAutoCADStartup="True"
+            LoadOnCommandInvocation="True">
+            <Commands GroupName="AUTOCAD_MCP_BRIDGE">
+                <Command Local="ACADMCPSTATUS" Global="ACADMCPSTATUS" />
+                <Command Local="ACADMCPSTART" Global="ACADMCPSTART" />
+                <Command Local="ACADMCPSTOP" Global="ACADMCPSTOP" />
+            </Commands>
+        </ComponentEntry>
+    </Components>
+</ApplicationPackage>
