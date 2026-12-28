@@ -4,6 +4,10 @@
   "description": "Local-first Model Context Protocol (MCP) server & pure AutoCAD .NET Framework 4.8 bridge giving Claude Code, Claude Desktop, and Cursor 20 native tools for Autodesk AutoCAD (layers, blocks, drafting, CSV points, quantity takeoff, AutoLISP, viewport capture).",
   "type": "module",
   "main": "server.js",
+  "files": [
+    "server.js",
+    "bridge-client.js"
+  ],
   "bin": {
     "autocad-mcp-server": "./server.js"
   },
