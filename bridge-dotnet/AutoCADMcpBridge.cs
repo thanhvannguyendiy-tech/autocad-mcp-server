@@ -26,7 +26,7 @@ namespace AutoCADMcpBridge
 
     public sealed class BridgePlugin : IExtensionApplication
     {
-        public const string BridgeVersion = "1.0.0";
+        public const string BridgeVersion = "1.1.0";
         private static int _port = 18766;
         private static UiDispatcherControl _dispatcher;
         private static TcpListener _listener;
@@ -448,6 +448,8 @@ namespace AutoCADMcpBridge
                 case "get_selection": return DrawingHandlers.GetSelection(p);
                 case "draw_entities": return DrawingHandlers.DrawEntities(p);
                 case "modify_entities": return DrawingHandlers.ModifyEntities(p);
+                case "import_points_csv": return DrawingHandlers.ImportPointsCsv(p);
+                case "measure_geometry": return DrawingHandlers.MeasureGeometry(p);
                 case "send_command": return DrawingHandlers.SendCommand(p);
                 case "export_view_image": return DrawingHandlers.ExportViewImage(p);
                 default:

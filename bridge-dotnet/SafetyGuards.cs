@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Autodesk.AutoCAD.ApplicationServices;
@@ -14,6 +15,7 @@ namespace AutoCADMcpBridge
             "create_or_update_layer",
             "draw_entities",
             "modify_entities",
+            "import_points_csv",
             "run_lisp",
             "send_command"
         };
@@ -238,16 +240,15 @@ namespace AutoCADMcpBridge
         private static void SwapPayloadCoordinates(Dictionary<string, object> p)
         {
             object pointsObj;
-            if (p.TryGetValue("points", out pointsObj) && pointsObj is List<object>)
+            if (p.TryGetValue("points", out pointsObj) && pointsObj is IList)
             {
-                SwapPointList((List<object>)pointsObj);
+                SwapPointList((IList)pointsObj);
             }
 
             object entitiesObj;
-            if (p.TryGetValue("entities", out entitiesObj) && entitiesObj is List<object>)
+            if (p.TryGetValue("entities", out entitiesObj) && entitiesObj is IList)
             {
-                List<object> entities = (List<object>)entitiesObj;
-                foreach (object item in entities)
+                foreach (object item in (IList)entitiesObj)
                 {
                     Dictionary<string, object> ent = item as Dictionary<string, object>;
                     if (ent == null) continue;
@@ -257,9 +258,9 @@ namespace AutoCADMcpBridge
                     SwapNamedPointField(ent, "position");
 
                     object entPoints;
-                    if (ent.TryGetValue("points", out entPoints) && entPoints is List<object>)
+                    if (ent.TryGetValue("points", out entPoints) && entPoints is IList)
                     {
-                        SwapPointList((List<object>)entPoints);
+                        SwapPointList((IList)entPoints);
                     }
                 }
             }
@@ -272,7 +273,7 @@ namespace AutoCADMcpBridge
             SwapSinglePoint(val);
         }
 
-        private static void SwapPointList(List<object> list)
+        private static void SwapPointList(IList list)
         {
             foreach (object pt in list)
             {
@@ -295,7 +296,7 @@ namespace AutoCADMcpBridge
                 return;
             }
 
-            List<object> arr = pt as List<object>;
+            IList arr = pt as IList;
             if (arr != null && arr.Count >= 2)
             {
                 object tmp = arr[0];
@@ -310,9 +311,9 @@ namespace AutoCADMcpBridge
             foreach (string key in listKeys)
             {
                 object val;
-                if (p.TryGetValue(key, out val) && val is List<object>)
+                if (p.TryGetValue(key, out val) && val is IList)
                 {
-                    return ((List<object>)val).Count;
+                    return ((IList)val).Count;
                 }
             }
             return 1;
@@ -327,15 +328,15 @@ namespace AutoCADMcpBridge
             double maxY = double.MinValue;
 
             object pointsObj;
-            if (p.TryGetValue("points", out pointsObj) && pointsObj is List<object>)
+            if (p.TryGetValue("points", out pointsObj) && pointsObj is IList)
             {
-                AccumulatePointList((List<object>)pointsObj, ref hasAny, ref minX, ref minY, ref maxX, ref maxY);
+                AccumulatePointList((IList)pointsObj, ref hasAny, ref minX, ref minY, ref maxX, ref maxY);
             }
 
             object entitiesObj;
-            if (p.TryGetValue("entities", out entitiesObj) && entitiesObj is List<object>)
+            if (p.TryGetValue("entities", out entitiesObj) && entitiesObj is IList)
             {
-                foreach (object item in (List<object>)entitiesObj)
+                foreach (object item in (IList)entitiesObj)
                 {
                     Dictionary<string, object> ent = item as Dictionary<string, object>;
                     if (ent == null) continue;
@@ -345,9 +346,9 @@ namespace AutoCADMcpBridge
                     AccumulateNamedPoint(ent, "position", ref hasAny, ref minX, ref minY, ref maxX, ref maxY);
 
                     object entPoints;
-                    if (ent.TryGetValue("points", out entPoints) && entPoints is List<object>)
+                    if (ent.TryGetValue("points", out entPoints) && entPoints is IList)
                     {
-                        AccumulatePointList((List<object>)entPoints, ref hasAny, ref minX, ref minY, ref maxX, ref maxY);
+                        AccumulatePointList((IList)entPoints, ref hasAny, ref minX, ref minY, ref maxX, ref maxY);
                     }
                 }
             }
@@ -375,7 +376,7 @@ namespace AutoCADMcpBridge
         }
 
         private static void AccumulatePointList(
-            List<object> list,
+            IList list,
             ref bool hasAny, ref double minX, ref double minY, ref double maxX, ref double maxY)
         {
             foreach (object pt in list)
@@ -403,7 +404,7 @@ namespace AutoCADMcpBridge
                 return;
             }
 
-            List<object> arr = pt as List<object>;
+            IList arr = pt as IList;
             if (arr != null && arr.Count >= 2 &&
                 TryToFiniteDouble(arr[0], out x) && TryToFiniteDouble(arr[1], out y))
             {

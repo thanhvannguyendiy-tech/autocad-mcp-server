@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-12-28
+
+### Added
+- **`acad_import_points_csv`** — Import surveying coordinates (`PENZD`/`PNEZD`/`ENZD`/`NEZD`/`ENZ`/`NEZ`/`XYZD`/`XYZ` CSV or inline JSON) as pure AutoCAD `DBPoint` + optional `DBText` labels (zero Civil 3D required).
+- **`acad_measure_geometry`** — Pure AutoCAD quantity takeoff (total length, total area, entity counts by type, and XY bounds).
+- Bundled synthetic sample dataset `examples/sample_survey_penzd.csv` (25 `PENZD` rows).
+- Live AutoCAD end-to-end verification suite (`mcp-server/test-mcp.mjs`, `npm run test:e2e` — **12/12 passing checks**) and real cropped viewport capture `docs/autocad-live-demo.png` embedded in `README.md`.
+- Fixed `SafetyGuards.cs` to handle `IList` arrays returned by `JavaScriptSerializer` for accurate `inputBounds` and `NE->EN` swaps.
+
 ## [1.0.0] - 2026-12-28
 
 ### Added

@@ -16,6 +16,8 @@ const EXPECTED_CORE_TOOLS = [
   "acad_list_blocks",
   "acad_draw_entities",
   "acad_modify_entities",
+  "acad_import_points_csv",
+  "acad_measure_geometry",
   "acad_run_lisp",
   "acad_export_view_image",
 ];
@@ -47,6 +49,19 @@ function createMockBridgeServer() {
       echoDryRun: Boolean(params.dryRun),
       echoUnits: params.expectedUnits || null,
       echoOrder: params.coordinateOrder || "EN",
+    }),
+    import_points_csv: (params) => ({
+      createdPoints: Array.isArray(params.points) ? params.points.length : 25,
+      createdLabels: params.createLabels === false ? 0 : (Array.isArray(params.points) ? params.points.length : 25),
+      echoDryRun: Boolean(params.dryRun),
+      echoUnits: params.expectedUnits || null,
+      echoOrder: params.coordinateOrder || "EN",
+    }),
+    measure_geometry: () => ({
+      matchedCount: 3,
+      totalLength: 440.0,
+      totalArea: 12000.0,
+      countByType: { Polyline: 1, Line: 2 },
     }),
     run_lisp: (params) => ({
       expression: params.expression,
@@ -131,10 +146,10 @@ async function runTests() {
     await client.connect(transport);
     console.log("[PASS] Test 2: Connected to server.js via StdioClientTransport");
 
-    // Test 3: Verify exact 18 acad_* tools inventory
+    // Test 3: Verify exact 20 acad_* tools inventory
     const toolsRes = await client.listTools();
     const toolNames = new Set(toolsRes.tools.map((t) => t.name));
-    assert.equal(toolsRes.tools.length, 18, `Expected 18 MCP tools, got ${toolsRes.tools.length}`);
+    assert.equal(toolsRes.tools.length, 20, `Expected 20 MCP tools, got ${toolsRes.tools.length}`);
     for (const expected of EXPECTED_CORE_TOOLS) {
       assert.ok(toolNames.has(expected), `Missing expected core tool: ${expected}`);
     }
@@ -184,7 +199,26 @@ async function runTests() {
     });
     assert.ok(!drawRes.isError);
     assert.equal(parseJsonToolText(drawRes).createdCount, 1);
-    console.log("[PASS] Test 6: Validated all 18 tool schemas & acad_draw_entities round-trip");
+
+    const impRes = await client.callTool({
+      name: "acad_import_points_csv",
+      arguments: {
+        points: [{ x: 10, y: 20, z: 10.5, pointNumber: 1, rawDescription: "TN" }],
+        dryRun: true,
+        expectedUnits: "Meters",
+        coordinateOrder: "NE",
+      },
+    });
+    assert.ok(!impRes.isError);
+    const impData = parseJsonToolText(impRes);
+    assert.equal(impData.echoDryRun, true);
+    assert.equal(impData.echoUnits, "Meters");
+    assert.equal(impData.echoOrder, "NE");
+
+    const measRes = await client.callTool({ name: "acad_measure_geometry", arguments: { layer: "A-WALL" } });
+    assert.ok(!measRes.isError);
+    assert.equal(parseJsonToolText(measRes).totalArea, 12000.0);
+    console.log("[PASS] Test 6: Validated all 20 tool schemas & draw/import/measure round-trips");
 
     // Test 7: Verify MCP ToolAnnotations across all 18 tools
     const byName = new Map(toolsRes.tools.map((t) => [t.name, t]));
@@ -193,14 +227,14 @@ async function runTests() {
       assert.equal(typeof tool.annotations.readOnlyHint, "boolean");
       assert.equal(typeof tool.annotations.destructiveHint, "boolean");
     }
-    for (const ro of ["acad_status", "acad_list_layers", "acad_list_blocks", "acad_query_entities"]) {
+    for (const ro of ["acad_status", "acad_list_layers", "acad_list_blocks", "acad_query_entities", "acad_measure_geometry"]) {
       assert.equal(byName.get(ro).annotations.readOnlyHint, true);
       assert.equal(byName.get(ro).annotations.destructiveHint, false);
     }
     for (const dest of ["acad_modify_entities", "acad_run_lisp", "acad_send_command"]) {
       assert.equal(byName.get(dest).annotations.destructiveHint, true);
     }
-    console.log("[PASS] Test 7: Verified MCP ToolAnnotations across all 18 tools");
+    console.log("[PASS] Test 7: Verified MCP ToolAnnotations across all 20 tools");
 
     // Test 8: Verify dryRun/expectedUnits/NE forwarding & Zod rejections
     const guarded = parseJsonToolText(
@@ -285,7 +319,12 @@ async function runTests() {
       assert.ok(cfg?.mcpServers?.autocad, `${cfgFile} must define mcpServers.autocad`);
       assert.equal(cfg.mcpServers.autocad.command, "node");
     }
-    console.log("[PASS] Test 10: Verified offline acad_status & client config JSON examples");
+    const csvLines = fs
+      .readFileSync(path.join(EXAMPLES_DIR, "sample_survey_penzd.csv"), "utf8")
+      .trim()
+      .split(/\r?\n/);
+    assert.equal(csvLines.length, 25, `Expected 25 PENZD rows, got ${csvLines.length}`);
+    console.log("[PASS] Test 10: Verified offline acad_status, JSON configs & sample_survey_penzd.csv (25 rows)");
 
     console.log("\nALL 10 PROTOCOL TESTS PASSED!");
   } finally {

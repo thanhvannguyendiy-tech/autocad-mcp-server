@@ -1,7 +1,7 @@
 # AutoCAD MCP Server
 
-[![Release](https://img.shields.io/badge/Release-v1.0.0-e11d48)](https://github.com/thanhvannguyendiy-tech/autocad-mcp-server/releases/tag/v1.0.0)
-[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-18%20native-14b8a6)](#capabilities-18-mcp-tools--2-resources)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-e11d48)](https://github.com/thanhvannguyendiy-tech/autocad-mcp-server/releases/tag/v1.1.0)
+[![MCP Tools](https://img.shields.io/badge/MCP%20Tools-20%20native-14b8a6)](#capabilities-20-mcp-tools--2-resources)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/thanhvannguyendiy-tech/autocad-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/thanhvannguyendiy-tech/autocad-mcp-server/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -26,7 +26,15 @@ References strictly the 3 core AutoCAD managed assemblies (`accoremgd.dll`, `acd
 
 ---
 
-## Capabilities (18 MCP Tools + 2 Resources)
+## Live Demo Verification
+
+Captured directly from **Autodesk AutoCAD** via `acad_export_view_image` after running the automated live E2E suite (`npm run test:e2e`): creating layers `A-WALL` / `A-ANNO`, validating `dryRun: true`, drawing a synthetic 120×100 floorplan boundary + partitions + circle + arc + MText, importing **25 `PENZD` surveying points & labels** from [`examples/sample_survey_penzd.csv`](examples/sample_survey_penzd.csv) via `acad_import_points_csv`, measuring total length/area via `acad_measure_geometry`, and evaluating AutoLISP — **all using pure AutoCAD (zero Civil 3D dependencies)**:
+
+![Live AutoCAD MCP Viewport Capture](docs/autocad-live-demo.png)
+
+---
+
+## Capabilities (20 MCP Tools + 2 Resources)
 
 ### 1. Connection, Lifecycle & Drawing Management (7 tools)
 | Tool | Access | Description |
@@ -39,7 +47,7 @@ References strictly the 3 core AutoCAD managed assemblies (`accoremgd.dll`, `acd
 | `acad_save_drawing` | Destructive | Save the active drawing (or Save As to a specified path). Supports `dryRun` & `expectedUnits`. |
 | `acad_zoom` | Read | Zoom viewport (`extents`, `window`, `center`, or entity handle). |
 
-### 2. Inspection (5 tools)
+### 2. Inspection & Quantity Takeoff (6 tools)
 | Tool | Access | Description |
 |---|---|---|
 | `acad_get_drawing_summary` | Read | Entity counts by class, layers, named block definitions, layouts, active units, and read-only state. |
@@ -47,12 +55,14 @@ References strictly the 3 core AutoCAD managed assemblies (`accoremgd.dll`, `acd
 | `acad_list_blocks` | Read | List named block definitions (`isDynamic`, entity count, ModelSpace insertion count, comments) and layouts. |
 | `acad_query_entities` | Read | Filter ModelSpace entities by type/DXF name, layer, text content, or XY bounds with pagination. |
 | `acad_get_selection` | Read | Read entities currently selected by the user inside AutoCAD. |
+| `acad_measure_geometry` | Read | Pure AutoCAD quantity takeoff: total length, total area (closed polylines, circles, hatches, regions), counts by type, and XY bounds. |
 
-### 3. Drafting & Editing (3 tools)
+### 3. Drafting, Survey Import & Editing (4 tools)
 | Tool | Access | Description |
 |---|---|---|
 | `acad_create_or_update_layer` | Write | Create or update a layer (color, on/off, freeze, lock, set current). Supports `dryRun` & `expectedUnits`. |
 | `acad_draw_entities` | Write | Batch-create `line`, `polyline`, `polyline3d`, `circle`, `arc`, `point`, `text`, `mtext`, and `block_insert` in one atomic transaction. |
+| `acad_import_points_csv` | Write | Import `PENZD`/`PNEZD`/`ENZD`/`NEZD`/`ENZ`/`NEZ`/`XYZD`/`XYZ` CSV or inline JSON points as pure AutoCAD `DBPoint` + optional `DBText` labels. |
 | `acad_modify_entities` | Destructive | Batch-modify or delete entities by hex handle (move, layer, color, text content, erase). |
 
 ### 4. Power Tools: AutoLISP, Commands & Viewport Capture (3 tools)
@@ -139,13 +149,18 @@ This compiles `AutoCADMcpBridge.dll`, installs the Autoloader bundle to `%APPDAT
 
 ## Testing
 
+### Offline MCP Protocol Suite (10/10 checks, no AutoCAD required)
 ```bash
 cd mcp-server
 npm install
 npm test
 ```
 
-Runs **10/10 offline MCP protocol tests** (tool inventory, schemas, `ToolAnnotations`, resources, round-trips, `dryRun`/`expectedUnits`/`NE` forwarding, invalid-param rejection, `AUTOCAD_MCP_READ_ONLY=true` isolation, offline fallback, and JSON config examples) without requiring AutoCAD.
+### Live End-to-End Suite (12/12 checks, requires Windows + Autodesk AutoCAD)
+```bash
+cd mcp-server
+npm run test:e2e
+```
 
 ---
 

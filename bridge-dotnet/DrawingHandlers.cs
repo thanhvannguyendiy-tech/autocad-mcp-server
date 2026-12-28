@@ -1245,6 +1245,318 @@ namespace AutoCADMcpBridge
             };
         }
 
+        public static Dictionary<string, object> ImportPointsCsv(Dictionary<string, object> p)
+        {
+            Document doc = RequireActiveDocument();
+            Database db = doc.Database;
+            List<object> inlinePts = JsonHelper.GetList(p, "points");
+            string csvPath = JsonHelper.GetString(p, "csvPath", "");
+            string format = JsonHelper.GetString(p, "format", "PENZD").Trim().ToUpperInvariant();
+            string delimiterStr = JsonHelper.GetString(p, "delimiter", ",");
+            char delimiter = string.IsNullOrEmpty(delimiterStr) ? ',' : delimiterStr[0];
+            bool skipHeader = JsonHelper.GetBool(p, "skipHeader", false);
+            string coordOrder = JsonHelper.GetString(p, "coordinateOrder", "EN").Trim().ToUpperInvariant();
+            string pointsLayer = JsonHelper.GetString(p, "pointsLayer", "SURV-PTS");
+            string labelsLayer = JsonHelper.GetString(p, "labelsLayer", "SURV-LBL");
+            bool createLabels = JsonHelper.GetBool(p, "createLabels", true);
+            double textHeight = Math.Max(0.01, JsonHelper.GetDouble(p, "textHeight", 1.5));
+            int pointColor = JsonHelper.GetInt(p, "pointColorIndex", 1);
+            int labelColor = JsonHelper.GetInt(p, "labelColorIndex", 7);
+
+            List<string> warnings = new List<string>();
+            List<Dictionary<string, object>> parsedPoints = new List<Dictionary<string, object>>();
+
+            if (inlinePts != null && inlinePts.Count > 0)
+            {
+                foreach (object item in inlinePts)
+                {
+                    Dictionary<string, object> d = item as Dictionary<string, object>;
+                    if (d == null) continue;
+                    double x = JsonHelper.GetDouble(d, "x", 0.0);
+                    double y = JsonHelper.GetDouble(d, "y", 0.0);
+                    double z = JsonHelper.GetDouble(d, "z", 0.0);
+                    int pnum = JsonHelper.GetInt(d, "pointNumber", parsedPoints.Count + 1);
+                    string desc = JsonHelper.GetString(d, "rawDescription", "");
+                    parsedPoints.Add(new Dictionary<string, object>
+                    {
+                        { "x", x }, { "y", y }, { "z", z },
+                        { "pointNumber", pnum }, { "rawDescription", desc }
+                    });
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(csvPath))
+            {
+                string fullPath = Path.GetFullPath(csvPath);
+                if (!File.Exists(fullPath))
+                {
+                    throw new FileNotFoundException("CSV point file not found: " + fullPath, fullPath);
+                }
+                string[] lines = File.ReadAllLines(fullPath, Encoding.UTF8);
+                int startIdx = skipHeader ? 1 : 0;
+                for (int i = startIdx; i < lines.Length; i++)
+                {
+                    string rawLine = lines[i].Trim();
+                    if (string.IsNullOrEmpty(rawLine) || rawLine.StartsWith("#")) continue;
+                    string[] cols = rawLine.Split(delimiter);
+                    int pIdx = -1, xIdx = -1, yIdx = -1, zIdx = -1, dIdx = -1;
+                    if (format == "PENZD") { pIdx = 0; xIdx = 1; yIdx = 2; zIdx = 3; dIdx = 4; }
+                    else if (format == "PNEZD") { pIdx = 0; yIdx = 1; xIdx = 2; zIdx = 3; dIdx = 4; }
+                    else if (format == "ENZD") { xIdx = 0; yIdx = 1; zIdx = 2; dIdx = 3; }
+                    else if (format == "NEZD") { yIdx = 0; xIdx = 1; zIdx = 2; dIdx = 3; }
+                    else if (format == "ENZ") { xIdx = 0; yIdx = 1; zIdx = 2; }
+                    else if (format == "NEZ") { yIdx = 0; xIdx = 1; zIdx = 2; }
+                    else if (format == "XYZD") { xIdx = 0; yIdx = 1; zIdx = 2; dIdx = 3; }
+                    else if (format == "XYZ") { xIdx = 0; yIdx = 1; zIdx = 2; }
+                    else { throw new ArgumentException("Unsupported CSV format: " + format); }
+
+                    int minCols = Math.Max(xIdx, Math.Max(yIdx, zIdx)) + 1;
+                    if (cols.Length < minCols)
+                    {
+                        warnings.Add(string.Format("Skipped line {0}: expected >= {1} columns.", i + 1, minCols));
+                        continue;
+                    }
+                    double x, y, z;
+                    if (!double.TryParse(cols[xIdx].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x) ||
+                        !double.TryParse(cols[yIdx].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y) ||
+                        !double.TryParse(cols[zIdx].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out z))
+                    {
+                        warnings.Add(string.Format("Skipped line {0}: invalid numeric coordinate.", i + 1));
+                        continue;
+                    }
+                    if (coordOrder == "NE" && (format == "PENZD" || format == "ENZD" || format == "ENZ" || format == "XYZD" || format == "XYZ"))
+                    {
+                        double tmp = x; x = y; y = tmp;
+                    }
+                    int pnum = parsedPoints.Count + 1;
+                    if (pIdx >= 0 && cols.Length > pIdx)
+                    {
+                        int parsedNum;
+                        if (int.TryParse(cols[pIdx].Trim(), out parsedNum)) pnum = parsedNum;
+                    }
+                    string desc = (dIdx >= 0 && cols.Length > dIdx) ? cols[dIdx].Trim() : "";
+                    parsedPoints.Add(new Dictionary<string, object>
+                    {
+                        { "x", x }, { "y", y }, { "z", z },
+                        { "pointNumber", pnum }, { "rawDescription", desc }
+                    });
+                }
+            }
+            else
+            {
+                throw new ArgumentException("Provide either 'points' (non-empty array) or 'csvPath'.");
+            }
+
+            if (parsedPoints.Count == 0)
+            {
+                throw new InvalidOperationException("No valid points were parsed to import.");
+            }
+
+            int createdPoints = 0;
+            int createdLabels = 0;
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+
+            using (DocumentLock dl = doc.LockDocument())
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                BlockTableRecord ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+                ObjectId ptsLayerId = EnsureLayer(db, tr, pointsLayer, pointColor);
+                ObjectId lblLayerId = createLabels ? EnsureLayer(db, tr, labelsLayer, labelColor) : ObjectId.Null;
+
+                foreach (Dictionary<string, object> pt in parsedPoints)
+                {
+                    double x = JsonHelper.GetDouble(pt, "x", 0.0);
+                    double y = JsonHelper.GetDouble(pt, "y", 0.0);
+                    double z = JsonHelper.GetDouble(pt, "z", 0.0);
+                    int pnum = JsonHelper.GetInt(pt, "pointNumber", 0);
+                    string desc = JsonHelper.GetString(pt, "rawDescription", "");
+
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+
+                    DBPoint dbPt = new DBPoint(new Point3d(x, y, z));
+                    dbPt.SetDatabaseDefaults(db);
+                    dbPt.LayerId = ptsLayerId;
+                    dbPt.ColorIndex = pointColor;
+                    ms.AppendEntity(dbPt);
+                    tr.AddNewlyCreatedDBObject(dbPt, true);
+                    createdPoints++;
+
+                    if (createLabels)
+                    {
+                        string labelText = string.Format(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            string.IsNullOrEmpty(desc) ? "P{0} ({1:0.000})" : "P{0} ({1:0.000}) {2}",
+                            pnum, z, desc);
+                        DBText txt = new DBText();
+                        txt.SetDatabaseDefaults(db);
+                        txt.Position = new Point3d(x + textHeight * 0.6, y + textHeight * 0.3, z);
+                        txt.TextString = labelText;
+                        txt.Height = textHeight;
+                        txt.LayerId = lblLayerId;
+                        txt.ColorIndex = labelColor;
+                        ms.AppendEntity(txt);
+                        tr.AddNewlyCreatedDBObject(txt, true);
+                        createdLabels++;
+                    }
+                }
+
+                tr.Commit();
+                doc.Editor.UpdateScreen();
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "createdPoints", createdPoints },
+                { "createdLabels", createdLabels },
+                { "pointsLayer", pointsLayer },
+                { "labelsLayer", createLabels ? labelsLayer : "" },
+                { "bounds", new Dictionary<string, object>
+                    {
+                        { "minX", JsonHelper.SafeDouble(minX) },
+                        { "minY", JsonHelper.SafeDouble(minY) },
+                        { "maxX", JsonHelper.SafeDouble(maxX) },
+                        { "maxY", JsonHelper.SafeDouble(maxY) }
+                    }
+                },
+                { "warnings", warnings }
+            };
+        }
+
+        public static Dictionary<string, object> MeasureGeometry(Dictionary<string, object> p)
+        {
+            Document doc = RequireActiveDocument();
+            Database db = doc.Database;
+
+            List<string> handlesFilter = JsonHelper.GetStringList(p, "handles");
+            HashSet<string> handleSet = null;
+            if (handlesFilter != null && handlesFilter.Count > 0)
+            {
+                handleSet = new HashSet<string>(handlesFilter, StringComparer.OrdinalIgnoreCase);
+            }
+            List<string> typeFilter = JsonHelper.GetStringList(p, "entityTypes");
+            HashSet<string> typeSet = null;
+            if (typeFilter != null && typeFilter.Count > 0)
+            {
+                typeSet = new HashSet<string>(typeFilter, StringComparer.OrdinalIgnoreCase);
+            }
+            string layerFilter = JsonHelper.GetString(p, "layer", null);
+            Dictionary<string, object> boundsDict = JsonHelper.GetDict(p, "bounds");
+            bool hasBoundsFilter = boundsDict != null;
+            double bMinX = hasBoundsFilter ? JsonHelper.GetDouble(boundsDict, "minX", double.MinValue) : 0.0;
+            double bMinY = hasBoundsFilter ? JsonHelper.GetDouble(boundsDict, "minY", double.MinValue) : 0.0;
+            double bMaxX = hasBoundsFilter ? JsonHelper.GetDouble(boundsDict, "maxX", double.MaxValue) : 0.0;
+            double bMaxY = hasBoundsFilter ? JsonHelper.GetDouble(boundsDict, "maxY", double.MaxValue) : 0.0;
+
+            int matchedCount = 0;
+            double totalLength = 0.0;
+            double totalArea = 0.0;
+            bool hasExtents = false;
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            Dictionary<string, int> countByType = new Dictionary<string, int>();
+
+            using (DocumentLock dl = doc.LockDocument())
+            using (Transaction tr = db.TransactionManager.StartTransaction())
+            {
+                BlockTable bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                BlockTableRecord ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+                foreach (ObjectId entId in ms)
+                {
+                    if (entId.IsErased) continue;
+                    AcadEntity ent = tr.GetObject(entId, OpenMode.ForRead) as AcadEntity;
+                    if (ent == null) continue;
+
+                    if (handleSet != null && !handleSet.Contains(ent.Handle.ToString())) continue;
+                    if (!string.IsNullOrEmpty(layerFilter) && !string.Equals(ent.Layer, layerFilter, StringComparison.OrdinalIgnoreCase)) continue;
+                    string clsName = ent.GetType().Name;
+                    string dxfName = ent.GetRXClass() != null ? ent.GetRXClass().DxfName : "";
+                    if (typeSet != null && !typeSet.Contains(clsName) && !typeSet.Contains(dxfName)) continue;
+
+                    if (hasBoundsFilter)
+                    {
+                        try
+                        {
+                            Extents3d extF = ent.GeometricExtents;
+                            if (extF.MaxPoint.X < bMinX || extF.MinPoint.X > bMaxX || extF.MaxPoint.Y < bMinY || extF.MinPoint.Y > bMaxY) continue;
+                        }
+                        catch { continue; }
+                    }
+
+                    matchedCount++;
+                    int prev;
+                    countByType.TryGetValue(clsName, out prev);
+                    countByType[clsName] = prev + 1;
+
+                    Line ln = ent as Line;
+                    if (ln != null) totalLength += ln.Length;
+                    else if (ent is Polyline)
+                    {
+                        Polyline pl = (Polyline)ent;
+                        totalLength += pl.Length;
+                        if (pl.Closed) { try { totalArea += Math.Abs(pl.Area); } catch { } }
+                    }
+                    else if (ent is Polyline3d)
+                    {
+                        try { totalLength += ((Polyline3d)ent).Length; } catch { }
+                    }
+                    else if (ent is Circle)
+                    {
+                        Circle c = (Circle)ent;
+                        totalLength += c.Circumference;
+                        totalArea += c.Area;
+                    }
+                    else if (ent is Arc)
+                    {
+                        totalLength += ((Arc)ent).Length;
+                    }
+                    else if (ent is Hatch)
+                    {
+                        try { totalArea += Math.Abs(((Hatch)ent).Area); } catch { }
+                    }
+                    else if (ent is Autodesk.AutoCAD.DatabaseServices.Region)
+                    {
+                        Autodesk.AutoCAD.DatabaseServices.Region r = (Autodesk.AutoCAD.DatabaseServices.Region)ent;
+                        try { totalArea += Math.Abs(r.Area); } catch { }
+                        try { totalLength += r.Perimeter; } catch { }
+                    }
+
+                    try
+                    {
+                        Extents3d ext = ent.GeometricExtents;
+                        hasExtents = true;
+                        if (ext.MinPoint.X < minX) minX = ext.MinPoint.X;
+                        if (ext.MinPoint.Y < minY) minY = ext.MinPoint.Y;
+                        if (ext.MaxPoint.X > maxX) maxX = ext.MaxPoint.X;
+                        if (ext.MaxPoint.Y > maxY) maxY = ext.MaxPoint.Y;
+                    }
+                    catch { }
+                }
+                tr.Commit();
+            }
+
+            Dictionary<string, object> countObj = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, int> kv in countByType) countObj[kv.Key] = kv.Value;
+
+            return new Dictionary<string, object>
+            {
+                { "matchedCount", matchedCount },
+                { "totalLength", JsonHelper.SafeDouble(totalLength) },
+                { "totalArea", JsonHelper.SafeDouble(totalArea) },
+                { "countByType", countObj },
+                { "bounds", hasExtents ? new Dictionary<string, object>
+                    {
+                        { "minX", JsonHelper.SafeDouble(minX) },
+                        { "minY", JsonHelper.SafeDouble(minY) },
+                        { "maxX", JsonHelper.SafeDouble(maxX) },
+                        { "maxY", JsonHelper.SafeDouble(maxY) }
+                    } : null
+                }
+            };
+        }
+
         public static Dictionary<string, object> SendCommand(Dictionary<string, object> p)
         {
             Document doc = RequireActiveDocument();

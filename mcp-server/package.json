@@ -1,7 +1,7 @@
 {
   "name": "autocad-mcp-server",
-  "version": "1.0.0",
-  "description": "Local-first Model Context Protocol (MCP) server & pure AutoCAD .NET Framework 4.8 bridge giving Claude Code, Claude Desktop, and Cursor 18 native tools for Autodesk AutoCAD (layers, blocks, drafting, AutoLISP, viewport capture).",
+  "version": "1.1.0",
+  "description": "Local-first Model Context Protocol (MCP) server & pure AutoCAD .NET Framework 4.8 bridge giving Claude Code, Claude Desktop, and Cursor 20 native tools for Autodesk AutoCAD (layers, blocks, drafting, CSV points, quantity takeoff, AutoLISP, viewport capture).",
   "type": "module",
   "main": "server.js",
   "bin": {
@@ -34,7 +34,8 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "test": "node test-protocol.mjs"
+    "test": "node test-protocol.mjs",
+    "test:e2e": "node test-mcp.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

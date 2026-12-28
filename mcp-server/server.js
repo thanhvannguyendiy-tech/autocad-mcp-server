@@ -18,7 +18,7 @@ const DEFAULT_EXPECTED_UNITS = (process.env.AUTOCAD_MCP_EXPECTED_UNITS || "").tr
 
 const server = new McpServer({
   name: "autocad-mcp-server",
-  version: "1.0.0",
+  version: "1.1.0",
 });
 
 function okJson(data) {
@@ -510,6 +510,60 @@ registerAcadTool(
   async (args) => runBridgeTool("modify_entities", args, 30000)
 );
 
+registerAcadTool(
+  "acad_import_points_csv",
+  "Import surveying/coordinate points as pure AutoCAD DBPoint entities (with optional DBText labels) from inline JSON points or a CSV/TXT file (PENZD, PNEZD, ENZD, NEZD, ENZ, NEZ, XYZD, XYZ) — zero Civil 3D required.",
+  {
+    points: z
+      .array(
+        z.object({
+          x: FiniteNumberSchema.describe("Easting (X) when coordinateOrder='EN', or Northing when 'NE'."),
+          y: FiniteNumberSchema.describe("Northing (Y) when coordinateOrder='EN', or Easting when 'NE'."),
+          z: FiniteNumberSchema.optional().default(0).describe("Elevation (Z)"),
+          pointNumber: z.number().int().positive().optional(),
+          rawDescription: z.string().optional(),
+        })
+      )
+      .optional()
+      .describe("Inline array of point objects (alternative to csvPath)."),
+    csvPath: z
+      .string()
+      .optional()
+      .describe("Absolute path to CSV/TXT survey file (alternative to inline points)."),
+    format: z
+      .enum(["PENZD", "PNEZD", "ENZD", "NEZD", "ENZ", "NEZ", "XYZD", "XYZ"])
+      .optional()
+      .default("PENZD"),
+    delimiter: z.string().optional().default(","),
+    skipHeader: z.boolean().optional().default(false),
+    pointsLayer: z.string().optional().default("SURV-PTS"),
+    labelsLayer: z.string().optional().default("SURV-LBL"),
+    createLabels: z.boolean().optional().default(true),
+    textHeight: z.number().finite().positive().optional().default(1.5),
+    pointColorIndex: z.number().int().min(1).max(255).optional().default(1),
+    labelColorIndex: z.number().int().min(1).max(255).optional().default(7),
+    ...WriteSafetyFields,
+  },
+  "write",
+  async (args) => runBridgeTool("import_points_csv", args, 90000)
+);
+
+registerAcadTool(
+  "acad_measure_geometry",
+  "Pure AutoCAD quantity takeoff: measure total length, total area (closed polylines, circles, hatches, regions), entity counts by type, and XY bounds across filtered ModelSpace entities.",
+  {
+    handles: z.array(z.string()).optional().describe("Optional array of hex handles to measure."),
+    layer: z.string().optional().describe("Exact layer name filter (case-insensitive)."),
+    entityTypes: z
+      .array(z.string())
+      .optional()
+      .describe("Optional filter by class/DXF name (e.g. ['Line', 'Polyline', 'Circle', 'Arc', 'Hatch'])."),
+    bounds: BoundsSchema.optional().describe("Optional XY bounding box filter."),
+  },
+  "read",
+  async (args) => runBridgeTool("measure_geometry", args, 30000)
+);
+
 // ============================================================================
 // 4. POWER TOOLS: AUTOLISP, COMMANDS & VIEWPORT CAPTURE (3 tools)
 // ============================================================================
@@ -636,7 +690,7 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(
-    `[autocad-mcp-server] MCP stdio server v1.0.0 started (target bridge: ${BRIDGE_HOST}:${BRIDGE_PORT}, readOnly=${READ_ONLY_MODE})`
+    `[autocad-mcp-server] MCP stdio server v1.1.0 started (target bridge: ${BRIDGE_HOST}:${BRIDGE_PORT}, readOnly=${READ_ONLY_MODE})`
   );
 }
 
