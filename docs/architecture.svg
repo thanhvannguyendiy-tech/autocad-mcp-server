@@ -73,7 +73,7 @@
     <text x="367" y="216" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#ccfbf1">ToolAnnotations + Read-Only</text>
     <text x="367" y="236" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#ccfbf1">zod Finite-Number Guards</text>
     <rect x="295" y="248" width="144" height="24" rx="12" fill="#042f2e" stroke="#2dd4bf" stroke-width="0.9"/>
-    <text x="367" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5eead4">18 Tools · 2 Resources</text>
+    <text x="367" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5eead4">20 Tools · 2 Resources</text>
   </g>
 
   <line x1="464" y1="200" x2="504" y2="200" stroke="#fb7185" stroke-width="2" marker-start="url(#arrowRose)" marker-end="url(#arrowRose)"/>

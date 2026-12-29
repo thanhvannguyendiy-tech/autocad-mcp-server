@@ -29,9 +29,11 @@ References strictly the 3 core AutoCAD managed assemblies (`accoremgd.dll`, `acd
 
 ## Live Demo Verification
 
-Captured directly from **Autodesk AutoCAD** via `acad_export_view_image` after running the automated live E2E suite (`npm run test:e2e`): creating layers `A-WALL` / `A-ANNO`, validating `dryRun: true`, drawing a synthetic 120×100 floorplan boundary + partitions + circle + arc + MText, importing **25 `PENZD` surveying points & labels** from [`examples/sample_survey_penzd.csv`](examples/sample_survey_penzd.csv) via `acad_import_points_csv`, measuring total length/area via `acad_measure_geometry`, and evaluating AutoLISP — **all using pure AutoCAD (zero Civil 3D dependencies)**:
+![AutoCAD MCP Live Demo](docs/autocad-live-demo.gif)
 
-![Live AutoCAD MCP Viewport Capture](docs/autocad-live-demo.png)
+Captured directly from **Autodesk AutoCAD 2022** via `acad_export_view_image` — step-by-step live execution showing AI creating 5 layers, drawing a `120 m × 70 m` parcel boundary, running `dryRun: true` safety preview before importing **12 `PENZD` surveying points & labels**, adding benchmark `BM-01`, and measuring exact perimeter (`380.00 m`) and area (`8,400.00 m²`) via `acad_measure_geometry` — **all using pure AutoCAD (zero Civil 3D dependencies)**.
+
+For the automated full E2E verification screenshot (`npm run test:e2e`, 25 `PENZD` points from [`examples/sample_survey_penzd.csv`](examples/sample_survey_penzd.csv)), see [`docs/autocad-live-demo.png`](docs/autocad-live-demo.png).
 
 ---
 
@@ -94,11 +96,15 @@ Captured directly from **Autodesk AutoCAD** via `acad_export_view_image` after r
 ## Quick Start
 
 ### Prerequisites
-- **Windows 10/11 (x64)** with **Autodesk AutoCAD 2022–2024** (`.NET Framework 4.8`). *(AutoCAD 2025+ targets `.NET 8` and is planned for `v1.1`.)*
-- **.NET Framework 4.8** compiler (`csc.exe`, preinstalled on Windows).
-- **Node.js 20+** and `npm`.
+- **Windows 10/11 (x64)** with **Autodesk AutoCAD 2022–2024** (`.NET Framework 4.8`). *(AutoCAD 2025+ targets `.NET 8` and is planned for `v2.0`.)*
+- **Node.js 20+** and `npm`. *(Option B also uses `.NET Framework 4.8` `csc.exe`, preinstalled on Windows.)*
 
-### 1. Clone, Build & Install
+### Option A: 2-Minute Prebuilt Install (Recommended — No Compilation Needed)
+1. Download **`AutoCADMcpBridge-v1.1.0-win64.zip`** from the [v1.1.0 Release page](https://github.com/thanhvannguyendiy-tech/autocad-mcp-server/releases/tag/v1.1.0) and extract it to a permanent folder (e.g., `C:\Tools\AutoCAD-MCP\`).
+2. Close AutoCAD completely, then **double-click `INSTALL.bat`** (it installs the Autoloader bundle, runs `npm ci --omit=dev`, and writes a ready-to-paste `READY_TO_PASTE_MCP_CONFIG.json`).
+3. Open AutoCAD and type `ACADMCPSTATUS` to confirm the bridge is listening on `127.0.0.1:18766`, then add the generated config to Claude Code, Claude Desktop, or Cursor.
+
+### Option B: Clone, Build & Install from Source
 Close AutoCAD if open, then run:
 
 ```powershell
