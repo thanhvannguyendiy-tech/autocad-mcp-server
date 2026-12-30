@@ -24,6 +24,7 @@
                 <Command Local="ACADMCPSTATUS" Global="ACADMCPSTATUS" />
                 <Command Local="ACADMCPSTART" Global="ACADMCPSTART" />
                 <Command Local="ACADMCPSTOP" Global="ACADMCPSTOP" />
+                <Command Local="ACADMCPHUD" Global="ACADMCPHUD" />
             </Commands>
         </ComponentEntry>
     </Components>

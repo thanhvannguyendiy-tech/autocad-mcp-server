@@ -135,9 +135,10 @@ This compiles `AutoCADMcpBridge.dll`, installs the Autoloader bundle to `%APPDAT
 
 ## In-CAD Commands & AutoLISP Utilities
 
-- `ACADMCPSTATUS` — Display bridge status, TCP port (`18766`), and request count.
+- `ACADMCPSTATUS` — Display bridge status, TCP port (`18766`), HUD state, and request count.
 - `ACADMCPSTART` — Start or restart the loopback TCP listener.
 - `ACADMCPSTOP` — Pause the loopback TCP listener.
+- `ACADMCPHUD` — Toggle the floating **In-CAD Activity HUD** banner over ModelSpace (auto-shown while AI/MCP works, with `4s` cooldown + emerald done flash -> auto-hide; set `AUTOCAD_MCP_HUD=false` to disable).
 - `autolisp/PickToaDo.lsp` (`PKTD`) — Geodesic coordinate leader labeling helper. See [`autolisp/README.md`](autolisp/README.md).
 
 ---
@@ -148,6 +149,7 @@ This compiles `AutoCADMcpBridge.dll`, installs the Autoloader bundle to `%APPDAT
 |---|---|---|
 | `AUTOCAD_MCP_HOST` | `127.0.0.1` | Host address of the local TCP bridge. |
 | `AUTOCAD_MCP_PORT` | `18766` | TCP port used by both the .NET bridge and MCP server. |
+| `AUTOCAD_MCP_HUD` | `true` | Set `false` to disable the floating In-CAD Activity HUD banner over ModelSpace. |
 | `AUTOCAD_MCP_READ_ONLY` | `false` | When `true`, blocks all write/destructive tools and forces `acad_open_drawing` read-only. |
 | `AUTOCAD_MCP_EXPECTED_UNITS` | *(unset)* | Optional default `INSUNITS` guard (`Meters`, `Centimeters`, `Millimeters`, `Feet`, `Inches`, `Unitless`). |
 | `AUTOCAD_EXE` | `C:\Program Files\Autodesk\AutoCAD 2022\acad.exe` | Path to `acad.exe` used by `acad_launch`. |

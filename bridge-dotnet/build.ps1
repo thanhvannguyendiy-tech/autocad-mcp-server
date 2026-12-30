@@ -16,7 +16,7 @@ if (-not (Test-Path $csc)) {
 
 $parsedVersion = 0
 if ([string]::IsNullOrWhiteSpace($AcadDir) -and [int]::TryParse($AutoCADVersion, [ref]$parsedVersion) -and $parsedVersion -ge 2025) {
-    throw "AutoCAD $AutoCADVersion targets .NET 8 ('dotnet build'), while this script compiles a .NET Framework 4.8 assembly for AutoCAD 2022–2024. Support for AutoCAD 2025+ (.NET 8) is planned for v1.1. Pass -AcadDir only for .NET Framework 4.8 AutoCAD builds (2022–2024)."
+    throw "AutoCAD $AutoCADVersion targets .NET 8 ('dotnet build'), while this script compiles a .NET Framework 4.8 assembly for AutoCAD 2022–2024. Support for AutoCAD 2025+ (.NET 8) is planned for v2.0. Pass -AcadDir only for .NET Framework 4.8 AutoCAD builds (2022–2024)."
 }
 
 if ([string]::IsNullOrWhiteSpace($AcadDir)) {
@@ -49,6 +49,7 @@ foreach ($r in $refs) {
 $sources = @(
     (Join-Path $scriptDir 'JsonHelper.cs'),
     (Join-Path $scriptDir 'SafetyGuards.cs'),
+    (Join-Path $scriptDir 'ActivityOverlay.cs'),
     (Join-Path $scriptDir 'AutoCADMcpBridge.cs'),
     (Join-Path $scriptDir 'DrawingHandlers.cs')
 )

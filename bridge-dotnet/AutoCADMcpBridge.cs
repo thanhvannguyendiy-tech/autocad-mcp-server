@@ -58,6 +58,7 @@ namespace AutoCADMcpBridge
                 {
                     WriteEditorMessage("[AutoCAD-MCP] Warning: UI dispatcher handle was not created.");
                 }
+                ActivityOverlay.Initialize(_dispatcher);
             }
             catch (System.Exception ex)
             {
@@ -78,6 +79,7 @@ namespace AutoCADMcpBridge
 
         public void Terminate()
         {
+            ActivityOverlay.Shutdown();
             StopServer();
             try
             {
@@ -224,20 +226,49 @@ namespace AutoCADMcpBridge
                         { "startedUtc", _startedUtc.ToString("o") }
                     };
                 }
-                else if (action == "run_lisp")
-                {
-                    data = ExecuteLispAsync(parameters, timeoutMs);
-                }
-                else if (action == "open_drawing" || action == "new_drawing")
-                {
-                    data = ExecuteInAppContext(action, parameters, timeoutMs);
-                }
-                else
+                else if (action == "status")
                 {
                     data = ExecuteOnUiThread(delegate
                     {
                         return DispatchAction(action, parameters);
                     }, timeoutMs);
+                }
+                else if (action == "export_view_image")
+                {
+                    data = ExecuteOnUiThread(delegate
+                    {
+                        ActivityOverlay.HideForCapture();
+                        return DispatchAction(action, parameters);
+                    }, timeoutMs);
+                }
+                else
+                {
+                    bool isWrite = IsWriteAction(action);
+                    bool succeeded = false;
+                    ActivityOverlay.BeginActivity(action, isWrite);
+                    try
+                    {
+                        if (action == "run_lisp")
+                        {
+                            data = ExecuteLispAsync(parameters, timeoutMs);
+                        }
+                        else if (action == "open_drawing" || action == "new_drawing")
+                        {
+                            data = ExecuteInAppContext(action, parameters, timeoutMs);
+                        }
+                        else
+                        {
+                            data = ExecuteOnUiThread(delegate
+                            {
+                                return DispatchAction(action, parameters);
+                            }, timeoutMs);
+                        }
+                        succeeded = true;
+                    }
+                    finally
+                    {
+                        ActivityOverlay.EndActivity(action, isWrite, succeeded);
+                    }
                 }
 
                 return JsonHelper.Serialize(new Dictionary<string, object>
@@ -470,12 +501,40 @@ namespace AutoCADMcpBridge
             catch { }
         }
 
+        private static bool IsWriteAction(string action)
+        {
+            switch (action)
+            {
+                case "create_or_update_layer":
+                case "draw_entities":
+                case "modify_entities":
+                case "import_points_csv":
+                case "run_lisp":
+                case "send_command":
+                case "save_drawing":
+                case "open_drawing":
+                case "new_drawing":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         [CommandMethod("ACADMCPSTATUS")]
         public void CmdAcadMcpStatus()
         {
             WriteEditorMessage(string.Format(
-                "[AutoCAD-MCP] v{0} | Running={1} | Endpoint=127.0.0.1:{2} | Requests={3} | PID={4}",
-                BridgeVersion, _running, _port, RequestCount, Process.GetCurrentProcess().Id));
+                "[AutoCAD-MCP] v{0} | Running={1} | Endpoint=127.0.0.1:{2} | Requests={3} | HUD={4} | PID={5}",
+                BridgeVersion, _running, _port, RequestCount, ActivityOverlay.IsEnabled, Process.GetCurrentProcess().Id));
+        }
+
+        [CommandMethod("ACADMCPHUD")]
+        public void CmdAcadMcpHud()
+        {
+            bool enabled = ActivityOverlay.ToggleEnabled();
+            WriteEditorMessage(string.Format(
+                "[AutoCAD-MCP] In-CAD Activity HUD is now {0}.",
+                enabled ? "ENABLED" : "DISABLED (hidden)"));
         }
 
         [CommandMethod("ACADMCPSTART")]
